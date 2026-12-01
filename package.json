@@ -40,7 +40,7 @@
     "release": "bunx --bun @stacksjs/bumpx prompt --recursive",
     "release:patch": "bunx --bun @stacksjs/bumpx patch --recursive --commit --tag --push --yes",
     "release:minor": "bunx --bun @stacksjs/bumpx minor --recursive --commit --tag --push --yes",
-    "postinstall": "bunx bun-git-hooks",
+    "hooks:install": "bun-git-hooks",
     "typecheck": "bunx tsc --noEmit",
     "dev:docs": "bun --bun bunpress dev docs",
     "deploy:docs": "bun --bun bunpress deploy docs",
