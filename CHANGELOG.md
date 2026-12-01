@@ -1,5 +1,26 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.35...v0.2.36)
+
+## 🐛 Bug Fixes
+
+- **deps**: bump @stacksjs/ts-heic to ^0.0.3 and ts-gif to ^0.1.7 ([ae08902](https://github.com/stacksjs/ts-images/commit/ae08902)) _(by Chris Breuer <chris@stacksjs.com>)_ ([#3383](https://github.com/stacksjs/ts-images/issues/3383))
+- **deps**: bump @stacksjs/ts-heic to ^0.0.3, ts-gif to ^0.1.7, and make git hooks opt-in ([8d282ae](https://github.com/stacksjs/ts-images/commit/8d282ae)) _(by Chris Breuer <chris@stacksjs.com>)_ ([#3383](https://github.com/stacksjs/ts-images/issues/3383))
+- keep portrait image fallbacks beyond the AVIF encoder limit ([dccb1f5](https://github.com/stacksjs/ts-images/commit/dccb1f5)) _(by Chris <chris@stacksjs.com>)_
+
+## 💚 Continuous Integration
+
+- name the Pantry publish token PANTRY_TOKEN ([f27642f](https://github.com/stacksjs/ts-images/commit/f27642f)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## 🔧 Chores
+
+- release v0.2.36 ([52f80f3](https://github.com/stacksjs/ts-images/commit/52f80f3)) _(by Chris Breuer <chris@stacksjs.com>)_
+
+## Contributors
+
+- _Chris <chris@stacksjs.com>_
+- _Chris Breuer <chris@stacksjs.com>_
+
 [Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.33...v0.2.34)
 
 ## 🐛 Bug Fixes
