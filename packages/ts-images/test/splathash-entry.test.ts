@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { splatHashFromBase64, splatHashToBase64, splatHashToDataURL, rgbaToSplatHash } from '../src/splathash'
 
 /**
@@ -53,5 +55,23 @@ describe('the splathash entry point', () => {
 
   test('a malformed hash is rejected rather than half-decoded', () => {
     expect(() => splatHashFromBase64('not-a-real-hash')).toThrow()
+  })
+
+  test('built dist/src/splathash.js is a standalone ESM bundle with zero relative imports', async () => {
+    const pkgDir = resolve(import.meta.dir, '..')
+    const distPath = resolve(pkgDir, 'dist/src/splathash.js')
+    if (!existsSync(distPath)) {
+      const built = Bun.spawnSync([process.execPath, 'build.ts'], { cwd: pkgDir })
+      expect(built.exitCode).toBe(0)
+    }
+
+    const code = readFileSync(distPath, 'utf8')
+    expect(code).not.toMatch(/\bimport\s*(?:[^'"\n]*?\s+from\s*)?['"]\.{1,2}\//)
+    expect(code).not.toMatch(/\bimport\s*\(\s*['"]\.{1,2}\//)
+    expect(code).not.toMatch(/chunk-[a-z0-9]+\.js/i)
+
+    const mod = await import(`${distPath}?standalone=${Date.now()}`)
+    const roundTripped = mod.splatHashFromBase64(mod.splatHashToBase64(hash))
+    expect(Array.from(roundTripped)).toEqual(Array.from(hash))
   })
 })

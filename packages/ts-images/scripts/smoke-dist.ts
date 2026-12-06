@@ -11,6 +11,7 @@ function fail(message: string): never {
 
 const distEntry = new URL('../dist/src/index.js', import.meta.url).href
 const activityCardEntry = new URL('../dist/src/activity-card.js', import.meta.url).href
+const splathashUrl = new URL('../dist/src/splathash.js', import.meta.url)
 
 let mod: Record<string, unknown>
 try {
@@ -20,7 +21,7 @@ catch (error) {
   fail(`dist/src/index.js failed to import: ${error instanceof Error ? error.message : error}`)
 }
 
-for (const name of ['decode', 'encode', 'getMetadata', 'resize', 'processImage', 'process', 'createImageData']) {
+for (const name of ['decode', 'encode', 'getMetadata', 'resize', 'processImage', 'process', 'createImageData', 'sniffImageFormat', 'sanitizeImage']) {
   if (typeof mod[name] !== 'function')
     fail(`expected dist entry to export function \`${name}\`, got ${typeof mod[name]}`)
 }
@@ -46,4 +47,12 @@ const card = activityCard.activityShareCardSvg({
 if (!card.includes('id="activity-route"') || !card.includes('10.4 km'))
   fail('activity-card subpath did not render route and metrics')
 
-console.log('smoke-dist: dist imports, png round-trips, and activity cards render')
+const splathashSource = await Bun.file(splathashUrl).text()
+if (/\bimport\s*(?:[^'"\n]*?\s+from\s*)?['"]\.{1,2}\//.test(splathashSource) || /chunk-[a-z0-9]+\.js/i.test(splathashSource))
+  fail('dist/src/splathash.js contains relative or chunk imports and is not standalone')
+
+const splathash = await import(splathashUrl.href) as typeof import('../src/splathash')
+if (typeof splathash.splatHashToDataURL !== 'function')
+  fail('splathash subpath did not export splatHashToDataURL')
+
+console.log('smoke-dist: dist imports, png round-trips, splathash standalone, and activity cards render')

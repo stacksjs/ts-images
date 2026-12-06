@@ -9,7 +9,7 @@ async function main(): Promise<void> {
   logger.info('Building...')
 
   const result = await Bun.build({
-    entrypoints: ['./src/index.ts', './src/splathash.ts', './src/activity-card.ts', './bin/cli.ts'],
+    entrypoints: ['./src/index.ts', './src/activity-card.ts', './bin/cli.ts'],
     outdir: './dist',
     format: 'esm',
     target: 'bun',
@@ -22,6 +22,25 @@ async function main(): Promise<void> {
     for (const log of result.logs)
       logger.error(log)
     throw new Error('Build failed')
+  }
+
+  // Build splathash as a self-contained browser ESM bundle with zero chunk or
+  // external imports so browsers can load `ts-images/splathash` directly.
+  const splathashResult = await Bun.build({
+    entrypoints: ['./src/splathash.ts'],
+    root: '.',
+    outdir: './dist',
+    format: 'esm',
+    target: 'browser',
+    minify: true,
+    splitting: false,
+    plugins: [dts()],
+  })
+
+  if (!splathashResult.success) {
+    for (const log of splathashResult.logs)
+      logger.error(log)
+    throw new Error('Splathash build failed')
   }
 
   logger.success('Built')
