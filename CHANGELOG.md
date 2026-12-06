@@ -1,5 +1,19 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.36...v0.2.37)
+
+## ✨ Features
+
+- standalone splathash bundle and image sanitize helpers ([205ead1](https://github.com/stacksjs/ts-images/commit/205ead1)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## 🔧 Chores
+
+- release v0.2.37 ([7ad00fd](https://github.com/stacksjs/ts-images/commit/7ad00fd)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## Contributors
+
+- _Chris <chrisbreuer93@gmail.com>_
+
 [Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.35...v0.2.36)
 
 ## 🐛 Bug Fixes
