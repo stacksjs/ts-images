@@ -7,7 +7,16 @@ export * from './activity-card'
 // PNG/JPEG buffer they synthesized via `createImageData`. Without
 // these, the only way out of an in-memory ImageData is the
 // processor pipeline, which assumes a file source.
-export { decode, encode, getMetadata } from './codecs'
+export { createZavScanner, decode, detectFormat, encode, getMetadata, inspect } from './codecs'
+export type {
+  DecodeOptions,
+  DetectFormatOptions,
+  EmbeddedPayloadType,
+  ImageInspection,
+  PreDecodeScanner,
+  PreDecodeScanVerdict,
+  ZavEngineLike,
+} from './codecs'
 export { config } from './config'
 export * from './core'
 export * from './delivery'

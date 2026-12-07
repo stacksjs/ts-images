@@ -1,6 +1,31 @@
 import type { ImageData } from '../core/image-data'
+import type { PreDecodeScanner } from './inspect'
 import { applyExifOrientation, jpegExifOrientation } from '../core/exif'
 import { fromCodecData, toCodecData } from '../core/image-data'
+import { detectMagicFormat, inspect, runPreDecodeScan } from './inspect'
+
+export {
+  createZavScanner,
+  detectEmbeddedPayloads,
+  findLogicalEnd,
+  inspect,
+  runPreDecodeScan,
+} from './inspect'
+export type {
+  EmbeddedPayloadType,
+  ImageInspection,
+  PreDecodeScanner,
+  PreDecodeScanVerdict,
+  ZavEngineLike,
+} from './inspect'
+
+export interface DetectFormatOptions {
+  /**
+   * When true, refuse images that contain trailing bytes past their logical
+   * container end (returns null). Default: false (report-only via `inspect()`).
+   */
+  strict?: boolean
+}
 
 export interface EncodeOptions {
   quality?: number
@@ -19,6 +44,17 @@ export interface DecodeOptions {
    * (default: true). The returned width/height reflect the upright image.
    */
   applyOrientation?: boolean
+  /**
+   * When true, refuse to decode images that have trailing bytes past their
+   * logical end (JPEG EOI, PNG IEND, GIF trailer, WebP/ISOBMFF/BMP length).
+   * Default: false.
+   */
+  strict?: boolean
+  /**
+   * Optional pre-decode malware scan hook (for example via `createZavScanner`)
+   * invoked before any codec touches the untrusted buffer.
+   */
+  scan?: PreDecodeScanner
 }
 
 export interface ImageMetadata {
@@ -89,71 +125,17 @@ async function loadCodec(name: string): Promise<any> {
  * Detect image format from buffer magic bytes.
  *
  * Returns null when the buffer is too short or doesn't match a known
- * signature — caller decides whether to treat that as an error.
+ * signature. When `{ strict: true }` is passed, images carrying trailing data
+ * past their logical container end also return null.
  */
-export function detectFormat(buffer: Uint8Array): string | null {
-  if (buffer.length < 12) return null
-
-  // JPEG: FF D8 FF
-  if (buffer[0] === 0xFF && buffer[1] === 0xD8 && buffer[2] === 0xFF) return 'jpeg'
-
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
-  if (
-    buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4E && buffer[3] === 0x47
-    && buffer[4] === 0x0D && buffer[5] === 0x0A && buffer[6] === 0x1A && buffer[7] === 0x0A
-  ) return 'png'
-
-  // GIF: "GIF"
-  if (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46) return 'gif'
-
-  // BMP: "BM"
-  if (buffer[0] === 0x42 && buffer[1] === 0x4D) return 'bmp'
-
-  // WebP: RIFF....WEBP
-  if (
-    buffer[0] === 0x52 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x46
-    && buffer[8] === 0x57 && buffer[9] === 0x45 && buffer[10] === 0x42 && buffer[11] === 0x50
-  ) return 'webp'
-
-  // AVIF/HEIF: ftypXXXX at offset 4
-  if (buffer[4] === 0x66 && buffer[5] === 0x74 && buffer[6] === 0x79 && buffer[7] === 0x70)
-    return isobmffImageFormat(buffer)
-
-  // TIFF: "II*\0" or "MM\0*"
-  if (
-    (buffer[0] === 0x49 && buffer[1] === 0x49 && buffer[2] === 0x2A && buffer[3] === 0x00)
-    || (buffer[0] === 0x4D && buffer[1] === 0x4D && buffer[2] === 0x00 && buffer[3] === 0x2A)
-  ) return 'tiff'
-
-  return null
-}
-
-const AVIF_BRANDS = new Set(['avif', 'avis'])
-const HEIF_BRANDS = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx'])
-
-/**
- * AVIF or HEIC, from the `ftyp` box. The major brand alone is not enough:
- * `mif1` and `miaf` are generic HEIF brands that both AVIF and HEIC files
- * use as their major brand, naming the real codec only among the
- * compatible brands - so those used to be called AVIF unconditionally.
- */
-function isobmffImageFormat(buffer: Uint8Array): string | null {
-  const brandAt = (offset: number): string =>
-    String.fromCharCode(buffer[offset], buffer[offset + 1], buffer[offset + 2], buffer[offset + 3])
-  const major = brandAt(8)
-  if (AVIF_BRANDS.has(major))
-    return 'avif'
-  if (HEIF_BRANDS.has(major))
-    return 'heif'
-  const boxSize = Math.min(buffer.length, ((buffer[0] << 24) | (buffer[1] << 16) | (buffer[2] << 8) | buffer[3]) >>> 0)
-  const compatible: string[] = []
-  for (let offset = 16; offset + 4 <= boxSize; offset += 4)
-    compatible.push(brandAt(offset))
-  if (compatible.some(b => AVIF_BRANDS.has(b)))
-    return 'avif'
-  if (compatible.some(b => HEIF_BRANDS.has(b)))
-    return 'heif'
-  return major === 'mif1' || major === 'miaf' ? 'avif' : null
+export function detectFormat(buffer: Uint8Array, options?: DetectFormatOptions): string | null {
+  if (options?.strict) {
+    const info = inspect(buffer)
+    if (!info.format || info.hasTrailingData)
+      return null
+    return info.format
+  }
+  return detectMagicFormat(buffer)
 }
 
 /**
@@ -259,8 +241,22 @@ export async function decode(
   buffer: Uint8Array,
   options: DecodeOptions = {},
 ): Promise<ImageData> {
-  const format = detectFormat(buffer)
+  const inspection = (options.scan || options.strict) ? inspect(buffer) : null
+  const format = inspection ? inspection.format : detectFormat(buffer)
   if (!format) throw new Error('ts-images: unknown image format (no matching magic bytes)')
+
+  if (options.scan && inspection) {
+    await runPreDecodeScan(buffer, inspection, options.scan)
+  }
+
+  if (options.strict && inspection?.hasTrailingData) {
+    const embedded = inspection.embeddedTypes.length > 0
+      ? ` (embedded: ${inspection.embeddedTypes.join(', ')})`
+      : ''
+    throw new Error(
+      `ts-images: refusing ${format} image with ${inspection.trailingLength} trailing bytes${embedded}`,
+    )
+  }
 
   switch (format) {
     case 'jpeg': {

@@ -1,3 +1,4 @@
+import type { PreDecodeScanner } from './codecs'
 import { decode, encode } from './codecs'
 import { resize } from './core/resize'
 
@@ -15,6 +16,10 @@ export interface SanitizeImageOptions {
   quality?: number
   /** Restrict accepted input formats. Defaults to all formats recognized by `sniffImageFormat`. */
   allowedFormats?: ReadonlyArray<SniffedImageFormat>
+  /** Refuse images with trailing data past their logical container end. Default: false. */
+  strict?: boolean
+  /** Optional pre-decode malware scan hook invoked before decoding. */
+  scan?: PreDecodeScanner
 }
 
 export interface SanitizedImage {
@@ -142,6 +147,8 @@ export async function sanitizeImage(
     format = 'jpeg',
     quality = 82,
     allowedFormats,
+    strict,
+    scan,
   } = options
 
   if (maxBytes !== undefined) {
@@ -168,7 +175,7 @@ export async function sanitizeImage(
   if (allowedFormats && !allowedFormats.includes(detected))
     throw new Error(`ts-images: image format "${detected}" is not allowed`)
 
-  let image = await decode(input, { applyOrientation: true })
+  let image = await decode(input, { applyOrientation: true, strict, scan })
 
   if (maxEdge !== undefined && (image.width > maxEdge || image.height > maxEdge)) {
     const scale = Math.min(maxEdge / image.width, maxEdge / image.height)
