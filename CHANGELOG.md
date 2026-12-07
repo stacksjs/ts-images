@@ -1,5 +1,19 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.37...v0.2.38)
+
+## ✨ Features
+
+- **codecs**: detect trailing data, polyglots, and pre-decode scans ([a3abeeb](https://github.com/stacksjs/ts-images/commit/a3abeeb)) _(by Chris <chrisbreuer93@gmail.com>)_ ([#1955](https://github.com/stacksjs/ts-images/issues/1955))
+
+## 🔧 Chores
+
+- release v0.2.38 ([3d0ef8a](https://github.com/stacksjs/ts-images/commit/3d0ef8a)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## Contributors
+
+- _Chris <chrisbreuer93@gmail.com>_
+
 [Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.36...v0.2.37)
 
 ## ✨ Features
