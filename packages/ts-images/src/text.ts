@@ -55,6 +55,13 @@ export interface TextOptions {
    * layout's control.
    */
   ellipsis?: boolean
+  /**
+   * Draw the text's closing phrase in another colour: a headline whose last
+   * words are set apart, as "Build it. Protect it. *Pass it on.*" is on a page
+   * that colours its emphasis. `text` must end the whole text; a phrase that
+   * does not, or that wrapping cut off, leaves the text in `color`.
+   */
+  accent?: { text: string, color: RGBA }
 }
 
 export interface TextMetrics {
@@ -203,12 +210,28 @@ export function drawText(target: ImageData, options: TextOptions): TextMetrics {
   const metrics = layoutText(options)
   const scale = size / font.unitsPerEm
   const letterSpacing = (options.letterSpacing ?? 0) * size
+  const accentStart = accentOffset(options.text, options.accent?.text)
+  // Where each drawn line starts in the original text, so a character can be
+  // matched to the phrase however the text wrapped. Wrapping drops the spaces
+  // it breaks at and may end the last line in an ellipsis; neither moves the
+  // characters that remain.
+  let cursor = 0
 
   metrics.lines.forEach((line, index) => {
     const baseline = y + index * metrics.lineHeight
     let penX = x
+    const shown = line.endsWith(ELLIPSIS) ? line.slice(0, -ELLIPSIS.length) : line
+    const found = accentStart < 0 ? -1 : options.text.indexOf(shown, cursor)
+    if (found >= 0)
+      cursor = found + shown.length
+    let offset = found
 
     for (const character of line) {
+      const inAccent = offset >= 0 && offset >= accentStart && offset < found + shown.length
+      const fill = inAccent && options.accent ? options.accent.color : color
+      if (offset >= 0)
+        offset += character.length
+
       const glyphId = font.glyphIdFor(character.codePointAt(0) ?? 0)
       const polygons = flattenContours(font.outline(glyphId))
 
@@ -220,7 +243,7 @@ export function drawText(target: ImageData, options: TextOptions): TextMetrics {
           y: baseline - point.y * scale,
         })))
 
-        fillPolygons(target, edges, color)
+        fillPolygons(target, edges, fill)
       }
 
       penX += font.advanceWidth(glyphId) * scale + letterSpacing
@@ -228,6 +251,16 @@ export function drawText(target: ImageData, options: TextOptions): TextMetrics {
   })
 
   return metrics
+}
+
+const ELLIPSIS = '\u2026'
+
+/** Where `phrase` begins in `text` when it ends it, else -1. Leading spaces in the phrase do not count. */
+function accentOffset(text: string, phrase: string | undefined): number {
+  const trimmed = phrase?.trim()
+  if (!trimmed || !text.endsWith(trimmed))
+    return -1
+  return text.length - trimmed.length
 }
 
 /** Vertical samples per pixel row. Four is the usual quality/cost trade. */

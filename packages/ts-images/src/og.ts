@@ -135,6 +135,14 @@ export interface SocialCardOptions {
   foreground?: SocialCardForeground
   /** The headline. Wrapped, and capped at `titleLines`. */
   title: string
+  /**
+   * The headline's closing phrase, drawn in `titleAccentColor`: the words a
+   * page sets apart in its own headline ("Pass it on." after "Build it.
+   * Protect it."). Must end `title`; otherwise the whole title is `color`.
+   */
+  titleAccent?: string
+  /** Colour of `titleAccent`. Defaults to `accent`. */
+  titleAccentColor?: RGBA
   /** Small line above the title. The section, usually. */
   eyebrow?: string
   /** Small line below the title. */
@@ -424,6 +432,7 @@ export async function renderSocialCard(options: SocialCardOptions): Promise<Uint
     x: padding,
     y: firstBaseline,
     color,
+    accent: options.titleAccent ? { text: options.titleAccent, color: options.titleAccentColor ?? accent } : undefined,
     maxWidth: maxTextWidth,
     lineHeight: 1.14,
     letterSpacing: -0.018,
