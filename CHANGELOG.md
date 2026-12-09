@@ -1,5 +1,23 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.39...v0.2.40)
+
+## ✨ Features
+
+- **favicon**: support SVG inputs via @stacksjs/ts-svg ([75d1140](https://github.com/stacksjs/ts-images/commit/75d1140)) _(by Chris <chrisbreuer93@gmail.com>)_ ([#1960](https://github.com/stacksjs/ts-images/issues/1960))
+
+## 💚 Continuous Integration
+
+- **release**: publish ts-images independently of bun-plugin-imgx OIDC ([c4e0885](https://github.com/stacksjs/ts-images/commit/c4e0885)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## 🔧 Chores
+
+- release v0.2.40 ([68ef74f](https://github.com/stacksjs/ts-images/commit/68ef74f)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## Contributors
+
+- _Chris <chrisbreuer93@gmail.com>_
+
 [Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.38...v0.2.39)
 
 ## ✨ Features
