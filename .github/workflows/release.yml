@@ -28,8 +28,16 @@ jobs:
       - name: Build packages
         run: bun run --filter ts-images build && bun run --filter bun-plugin-imgx build
 
-      - name: Publish
-        run: pantry publish --npm --access public
+      - name: Publish ts-images
+        run: pantry publish --npm --access public ./packages/ts-images
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      # bun-plugin-imgx does not yet have an npm OIDC trusted publisher configured;
+      # keep its publish non-blocking so ts-images + GitHub release still complete.
+      - name: Publish bun-plugin-imgx
+        continue-on-error: true
+        run: pantry publish --npm --access public ./packages/bun-plugin
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
