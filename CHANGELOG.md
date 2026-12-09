@@ -1,5 +1,19 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.38...v0.2.39)
+
+## ✨ Features
+
+- **ts-images**: export codecs and resize subpaths ([a248a26](https://github.com/stacksjs/ts-images/commit/a248a26)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## 🔧 Chores
+
+- release v0.2.39 ([b82c774](https://github.com/stacksjs/ts-images/commit/b82c774)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## Contributors
+
+- _Chris <chrisbreuer93@gmail.com>_
+
 [Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.37...v0.2.38)
 
 ## ✨ Features
