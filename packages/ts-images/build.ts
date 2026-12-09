@@ -1,5 +1,7 @@
+import { rmSync } from 'node:fs'
 import { Logger } from '@stacksjs/clarity'
 import { dts } from 'bun-plugin-dtsx'
+import pkg from './package.json'
 
 const logger = new Logger('imgx', {
   showTags: false,
@@ -8,13 +10,27 @@ const logger = new Logger('imgx', {
 async function main(): Promise<void> {
   logger.info('Building...')
 
+  // Clean stale chunks from prior builds so published tarballs stay minimal.
+  rmSync('./dist', { recursive: true, force: true })
+
+  // Keep declared codec packages external so consumers install them via npm
+  // and bundlers can deduplicate or prune unused codecs (e.g. AVIF/HEIC).
+  const external = Object.keys(pkg.dependencies ?? {})
+
   const result = await Bun.build({
-    entrypoints: ['./src/index.ts', './src/activity-card.ts', './bin/cli.ts'],
+    entrypoints: [
+      './src/index.ts',
+      './src/activity-card.ts',
+      './src/codecs/index.ts',
+      './src/core/resize/index.ts',
+      './bin/cli.ts',
+    ],
     outdir: './dist',
     format: 'esm',
     target: 'bun',
     minify: true,
     splitting: true,
+    external,
     plugins: [dts()],
   })
 

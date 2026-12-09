@@ -11,6 +11,8 @@ function fail(message: string): never {
 
 const distEntry = new URL('../dist/src/index.js', import.meta.url).href
 const activityCardEntry = new URL('../dist/src/activity-card.js', import.meta.url).href
+const codecsEntry = new URL('../dist/src/codecs/index.js', import.meta.url).href
+const resizeEntry = new URL('../dist/src/core/resize/index.js', import.meta.url).href
 const splathashUrl = new URL('../dist/src/splathash.js', import.meta.url)
 
 let mod: Record<string, unknown>
@@ -55,4 +57,20 @@ const splathash = await import(splathashUrl.href) as typeof import('../src/splat
 if (typeof splathash.splatHashToDataURL !== 'function')
   fail('splathash subpath did not export splatHashToDataURL')
 
-console.log('smoke-dist: dist imports, png round-trips, splathash standalone, and activity cards render')
+const codecsMod = await import(codecsEntry) as typeof import('../src/codecs/index')
+for (const name of ['decode', 'encode', 'getMetadata', 'detectFormat', 'inspect'] as const) {
+  if (typeof codecsMod[name] !== 'function')
+    fail(`codecs subpath did not export \`${name}\``)
+}
+const codecsRoundTrip = await codecsMod.decode(png)
+if (codecsRoundTrip.width !== 4 || codecsRoundTrip.height !== 4)
+  fail(`codecs.decode(png) returned ${codecsRoundTrip.width}x${codecsRoundTrip.height}, expected 4x4`)
+
+const resizeMod = await import(resizeEntry) as typeof import('../src/core/resize/index')
+if (typeof resizeMod.resize !== 'function')
+  fail('resize subpath did not export resize')
+const resized = resizeMod.resize(codecsRoundTrip, { width: 2, height: 2, kernel: 'bilinear' })
+if (resized.width !== 2 || resized.height !== 2)
+  fail(`resize subpath returned ${resized.width}x${resized.height}, expected 2x2`)
+
+console.log('smoke-dist: dist imports, codecs/resize subpaths, png round-trips, splathash standalone, and activity cards render')

@@ -48,6 +48,14 @@
     "./activity-card": {
       "types": "./dist/activity-card.d.ts",
       "import": "./dist/src/activity-card.js"
+    },
+    "./codecs": {
+      "types": "./dist/codecs/index.d.ts",
+      "import": "./dist/src/codecs/index.js"
+    },
+    "./resize": {
+      "types": "./dist/core/resize/index.d.ts",
+      "import": "./dist/src/core/resize/index.js"
     }
   },
   "module": "./dist/src/index.js",
