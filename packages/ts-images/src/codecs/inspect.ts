@@ -167,7 +167,35 @@ export function detectMagicFormat(buffer: Uint8Array): string | null {
   )
     return 'tiff'
 
+  // SVG: XML text starting with `<svg`, `<?xml ... <svg`, or `<!-- ... <svg`
+  if (isSvgBuffer(buffer))
+    return 'svg'
+
   return null
+}
+
+function isSvgBuffer(buffer: Uint8Array): boolean {
+  const sample = buffer.subarray(0, Math.min(buffer.length, 1024))
+  // Reject binary buffers containing NUL bytes early.
+  for (let i = 0; i < sample.length; i++) {
+    if (sample[i] === 0x00)
+      return false
+  }
+  const head = new TextDecoder().decode(sample).replace(/^\uFEFF/, '').trimStart().toLowerCase()
+  return head.startsWith('<svg')
+    || (head.startsWith('<?xml') && head.includes('<svg'))
+    || (head.startsWith('<!--') && head.includes('<svg'))
+}
+
+function findSvgEnd(buffer: Uint8Array): number | null {
+  const text = new TextDecoder().decode(buffer).toLowerCase()
+  const idx = text.lastIndexOf('</svg>')
+  if (idx === -1)
+    return null
+  let end = idx + '</svg>'.length
+  while (end < buffer.length && (buffer[end] === 0x20 || buffer[end] === 0x09 || buffer[end] === 0x0A || buffer[end] === 0x0D))
+    end++
+  return end
 }
 
 /** Find the logical end of a JPEG stream (offset immediately after top-level EOI `FF D9`). */
@@ -390,6 +418,7 @@ export function findLogicalEnd(buffer: Uint8Array, format: string | null): numbe
     case 'bmp': return findBmpEnd(buffer)
     case 'avif':
     case 'heif': return findIsoBmffEnd(buffer)
+    case 'svg': return findSvgEnd(buffer)
     default: return null
   }
 }

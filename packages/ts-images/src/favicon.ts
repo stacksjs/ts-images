@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ImageData } from './core/image-data'
-import { decode, encode } from './codecs'
+import { decode, detectFormat, encode } from './codecs'
 import { createImageData, crop, resize } from './core'
 import { parseColor } from './paint'
 import { debugLog } from './utils'
@@ -105,7 +105,10 @@ export async function generateFavicons(
     : Array.from(new Set([...DEFAULT_PNG_SIZES, ...ICO_SIZES])).sort((a, b) => a - b)
 
   const inputBuffer = new Uint8Array(await readFile(input))
-  const decoded = await decode(inputBuffer)
+  const maxSize = Math.max(512, ...sizes)
+  const decoded = detectFormat(inputBuffer) === 'svg'
+    ? await decode(inputBuffer, { width: maxSize, height: maxSize })
+    : await decode(inputBuffer)
   const imageData = options.trim === false ? decoded : trimTransparentMargin(decoded)
   const manifestOptions = typeof options.manifest === 'object' ? options.manifest : {}
 

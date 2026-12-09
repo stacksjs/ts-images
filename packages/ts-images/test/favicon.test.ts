@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { decode, encode } from '../src/codecs'
+import { decode, detectFormat, encode } from '../src/codecs'
 import { createImageData } from '../src/core'
 import { generateFavicons, trimTransparentMargin } from '../src/favicon'
 import { readMetadata } from './utils/test-helpers'
@@ -134,6 +134,39 @@ describe('favicon', () => {
 
       expect(await pixelAlpha(join(OUTPUT_DIR, 'bg', 'apple-touch-icon.png'), 0, 0)).toBe(255)
       expect(await pixelAlpha(join(OUTPUT_DIR, 'nobg', 'apple-touch-icon.png'), 0, 0)).toBeLessThan(255)
+    })
+  })
+
+  describe('SVG input (stacksjs/ts-images#1960)', () => {
+    it('detects, decodes and generates favicons from an SVG file', async () => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="4" fill="#0d7377"/></svg>`
+      const svgBytes = new TextEncoder().encode(svg)
+
+      expect(detectFormat(svgBytes)).toBe('svg')
+
+      const decoded = await decode(svgBytes, { width: 64, height: 64 })
+      expect(decoded.width).toBe(64)
+      expect(decoded.height).toBe(64)
+      // Centre pixel should carry the teal fill, not empty transparency.
+      const mid = (32 * 64 + 32) * 4
+      expect(decoded.data[mid + 3]).toBe(255)
+      expect(decoded.data[mid]).toBeLessThan(30)
+      expect(decoded.data[mid + 1]).toBeGreaterThan(90)
+
+      const inputPath = join(OUTPUT_DIR, 'logo.svg')
+      await Bun.write(inputPath, svg)
+      const outDir = join(OUTPUT_DIR, 'svg-favicons')
+      const results = await generateFavicons(inputPath, outDir, { sizes: [16, 32, 180, 512] })
+
+      expect(results.some(r => r.type === 'ico')).toBe(true)
+      expect(await Bun.file(join(outDir, 'favicon.ico')).exists()).toBe(true)
+      expect(await Bun.file(join(outDir, 'apple-touch-icon.png')).exists()).toBe(true)
+      expect(await Bun.file(join(outDir, 'site.webmanifest')).exists()).toBe(true)
+
+      const meta512 = await readMetadata(join(outDir, 'favicon-512x512.png'))
+      expect(meta512.width).toBe(512)
+      expect(meta512.height).toBe(512)
+      expect(await pixelAlpha(join(outDir, 'favicon-32x32.png'), 16, 16)).toBe(255)
     })
   })
 })

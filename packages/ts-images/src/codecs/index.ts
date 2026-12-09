@@ -55,6 +55,10 @@ export interface DecodeOptions {
    * invoked before any codec touches the untrusted buffer.
    */
   scan?: PreDecodeScanner
+  /** Target rasterization width in pixels for vector inputs (SVG). */
+  width?: number
+  /** Target rasterization height in pixels for vector inputs (SVG). */
+  height?: number
 }
 
 export interface ImageMetadata {
@@ -93,6 +97,7 @@ const codecLoaders: Record<string, () => Promise<any>> = {
   '@stacksjs/ts-webp': () => import('@stacksjs/ts-webp'),
   '@stacksjs/ts-avif': () => import('@stacksjs/ts-avif'),
   '@stacksjs/ts-heic': () => import('@stacksjs/ts-heic'),
+  '@stacksjs/ts-svg': () => import('@stacksjs/ts-svg'),
 }
 
 async function loadCodec(name: string): Promise<any> {
@@ -273,6 +278,7 @@ export async function decode(
     case 'webp': return decodeWebp(buffer, options)
     case 'avif': return decodeAvif(buffer, options)
     case 'heif': return decodeHeif(buffer, options)
+    case 'svg': return decodeSvg(buffer, options)
     default: throw new Error(`ts-images: unsupported format "${format}"`)
   }
 }
@@ -527,6 +533,36 @@ async function encodeAvif(imageData: ImageData, options: EncodeOptions): Promise
   return useAsync
     ? (avif as { encodeAsync: (...a: unknown[]) => Promise<Uint8Array> }).encodeAsync(...args)
     : avif.encode(...args)
+}
+
+async function decodeSvg(buffer: Uint8Array, options: DecodeOptions): Promise<ImageData> {
+  const svg = await loadCodec('@stacksjs/ts-svg')
+  const root = svg.parseSVG(new TextDecoder().decode(buffer))
+  const intrinsicWidth = Number(root.width || root.viewBox?.width || 0)
+  const intrinsicHeight = Number(root.height || root.viewBox?.height || 0)
+
+  let width = options.width && options.width > 0 ? Math.round(options.width) : 0
+  let height = options.height && options.height > 0 ? Math.round(options.height) : 0
+
+  if (width > 0 && height <= 0) {
+    height = intrinsicWidth > 0 && intrinsicHeight > 0
+      ? Math.max(1, Math.round(width * (intrinsicHeight / intrinsicWidth)))
+      : width
+  }
+  else if (height > 0 && width <= 0) {
+    width = intrinsicWidth > 0 && intrinsicHeight > 0
+      ? Math.max(1, Math.round(height * (intrinsicWidth / intrinsicHeight)))
+      : height
+  }
+  else if (width <= 0 && height <= 0) {
+    width = intrinsicWidth > 0 ? Math.round(intrinsicWidth) : 512
+    height = intrinsicHeight > 0 ? Math.round(intrinsicHeight) : 512
+  }
+
+  const rasterized = svg.rasterize(root, { width, height })
+  const imageData = fromCodecData(rasterized.data, rasterized.width, rasterized.height, { channels: 4 })
+  imageData.hasAlpha = true
+  return imageData
 }
 
 /**
