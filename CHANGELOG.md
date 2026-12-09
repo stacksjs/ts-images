@@ -1,5 +1,19 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.40...v0.2.41)
+
+## ✨ Features
+
+- **text**: draw a text's closing phrase in an accent colour ([2e1c08b](https://github.com/stacksjs/ts-images/commit/2e1c08b)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## 🔧 Chores
+
+- release v0.2.41 ([ffa740e](https://github.com/stacksjs/ts-images/commit/ffa740e)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## Contributors
+
+- _Chris <chrisbreuer93@gmail.com>_
+
 [Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.39...v0.2.40)
 
 ## ✨ Features
