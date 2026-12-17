@@ -1,5 +1,19 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.41...v0.3.0)
+
+## ✨ Features
+
+- **transform-url**: add pure-TS URL transform pipeline and histogram ([6d2f262](https://github.com/stacksjs/ts-images/commit/6d2f262)) _(by Chris <chris@stacksjs.com>)_
+
+## 🔧 Chores
+
+- release v0.3.0 ([ab69f85](https://github.com/stacksjs/ts-images/commit/ab69f85)) _(by Chris <chris@stacksjs.com>)_
+
+## Contributors
+
+- _Chris <chris@stacksjs.com>_
+
 [Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.40...v0.2.41)
 
 ## ✨ Features
