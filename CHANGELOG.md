@@ -1,5 +1,19 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/ts-images/compare/v0.3.0...v0.3.1)
+
+## 🐛 Bug Fixes
+
+- **codecs**: enforce pre-decode maxPixels and UTF-8 SVG end scan ([5d93850](https://github.com/stacksjs/ts-images/commit/5d93850)) _(by Chris Breuer <chrisbreuer93@gmail.com>)_
+
+## 🔧 Chores
+
+- release v0.3.1 ([a734214](https://github.com/stacksjs/ts-images/commit/a734214)) _(by Chris Breuer <chrisbreuer93@gmail.com>)_
+
+## Contributors
+
+- _Chris Breuer <chrisbreuer93@gmail.com>_
+
 [Compare changes](https://github.com/stacksjs/ts-images/compare/v0.2.41...v0.3.0)
 
 ## ✨ Features

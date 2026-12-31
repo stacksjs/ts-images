@@ -1,7 +1,7 @@
 {
   "name": "@stacksjs/imgx-vscode",
   "type": "module",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "VSCode extension for imgx",
   "author": "Chris Breuer <chris@stacksjs.org>",
