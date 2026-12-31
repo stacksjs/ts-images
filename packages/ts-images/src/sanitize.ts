@@ -10,6 +10,8 @@ export interface SanitizeImageOptions {
   maxBytes?: number
   /** Maximum width or height in pixels. Larger images are scaled down with aspect ratio preserved and no upscaling. */
   maxEdge?: number
+  /** Maximum decoded pixel count (width * height) enforced prior to codec allocation. Defaults to 33,177,600. */
+  maxPixels?: number
   /** Output format after re-encoding. Defaults to `'jpeg'`. */
   format?: SanitizeOutputFormat
   /** Output encoder quality (1-100). Defaults to `82`. */
@@ -144,6 +146,7 @@ export async function sanitizeImage(
   const {
     maxBytes,
     maxEdge,
+    maxPixels,
     format = 'jpeg',
     quality = 82,
     allowedFormats,
@@ -175,7 +178,7 @@ export async function sanitizeImage(
   if (allowedFormats && !allowedFormats.includes(detected))
     throw new Error(`ts-images: image format "${detected}" is not allowed`)
 
-  let image = await decode(input, { applyOrientation: true, strict, scan })
+  let image = await decode(input, { applyOrientation: true, strict, scan, maxPixels })
 
   if (maxEdge !== undefined && (image.width > maxEdge || image.height > maxEdge)) {
     const scale = Math.min(maxEdge / image.width, maxEdge / image.height)

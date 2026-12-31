@@ -103,7 +103,7 @@ export type ActivityShareTileSource = string | ((tile: { x: number, y: number, z
 export interface ActivityShareBasemapOptions {
   attribution?: string
   /** Defaults to `globalThis.fetch`. */
-  fetch?: (url: string) => Promise<Response>
+  fetch?: (url: string, init?: RequestInit) => Promise<Response>
   /** The most detailed tile zoom to ask for. Defaults to 16. */
   maxZoom?: number
   /**
@@ -339,8 +339,8 @@ function mapMarkup(route: ActivitySharePoint[], box: ActivityRouteBox, accent: s
   if (!path && options?.splits?.some(split => split.seconds > 0))
     return splitsMarkup(options.splits, box, accent, options.splitsLabel || 'SPLITS')
   const hasRoute = path.length > 0
-  const start = hasRoute ? path.match(/^M([\d.]+) ([\d.]+)/) : null
-  const end = hasRoute ? path.match(/L([\d.]+) ([\d.]+)$/) ?? start : null
+  const start = hasRoute ? path.match(/^M(-?[\d.]+) (-?[\d.]+)/) : null
+  const end = hasRoute ? path.match(/L(-?[\d.]+) (-?[\d.]+)$/) ?? start : null
   const radius = Math.min(box.width, box.height) * 0.03
   const routeMarkup = hasRoute
     ? `<path id="activity-route" d="${path}" fill="none" stroke="#06120f" stroke-opacity="0.55" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
@@ -562,15 +562,27 @@ export async function activityShareBasemap(route: ActivitySharePoint[], options:
     }
   }
 
+  const allowedTileTypes = new Set(['image/png', 'image/jpeg', 'image/webp'])
+  const maxTileBytes = 2 * 1024 * 1024
   const tiles = await Promise.all(wanted.map(async (tile): Promise<ActivityShareTile | null> => {
     try {
-      const response = await doFetch(tileHref(tile.source, tile))
+      const init = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? { signal: AbortSignal.timeout(8_000) }
+        : undefined
+      const response = await doFetch(tileHref(tile.source, tile), init)
       if (!response.ok)
         return null
-      const type = response.headers.get('content-type')?.split(';')[0]?.trim() || 'image/png'
-      if (!type.startsWith('image/'))
+      const type = (response.headers.get('content-type')?.split(';')[0]?.trim() || 'image/png').toLowerCase()
+      if (!allowedTileTypes.has(type))
         return null
+      const contentLength = Number(response.headers.get('content-length') || 0)
+      if (Number.isFinite(contentLength) && contentLength > maxTileBytes) {
+        await response.body?.cancel().catch(() => {})
+        return null
+      }
       const bytes = new Uint8Array(await response.arrayBuffer())
+      if (bytes.byteLength === 0 || bytes.byteLength > maxTileBytes)
+        return null
       return { href: `data:${type};base64,${base64(bytes)}`, size, x: tile.at.x, y: tile.at.y }
     }
     catch {

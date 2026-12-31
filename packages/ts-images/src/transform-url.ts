@@ -383,13 +383,14 @@ export async function transformImageBuffer(
   const detected = detectFormat(input)
   const isSvg = detected === 'svg'
 
+  const maxPixels = options.maxPixels ?? 33_177_600
   let img = await decode(input, {
     scan: options.scan,
     width: isSvg ? spec.width : undefined,
     height: isSvg ? spec.height : undefined,
+    maxPixels,
   })
 
-  const maxPixels = options.maxPixels ?? 33_177_600
   if (img.width * img.height > maxPixels) {
     throw new Error(`Image pixel count (${img.width}x${img.height}) exceeds safety limit (${maxPixels})`)
   }

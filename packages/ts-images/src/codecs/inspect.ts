@@ -187,15 +187,131 @@ function isSvgBuffer(buffer: Uint8Array): boolean {
     || (head.startsWith('<!--') && head.includes('<svg'))
 }
 
+function asciiLower(byte: number): number {
+  return (byte >= 0x41 && byte <= 0x5A) ? byte + 0x20 : byte
+}
+
+function matchAscii(buffer: Uint8Array, pos: number, literal: string): boolean {
+  if (pos + literal.length > buffer.length)
+    return false
+  for (let i = 0; i < literal.length; i++) {
+    if (asciiLower(buffer[pos + i]) !== literal.charCodeAt(i))
+      return false
+  }
+  return true
+}
+
+function isTagNameDelimiter(byte: number): boolean {
+  return byte === 0x20 || byte === 0x09 || byte === 0x0A || byte === 0x0D || byte === 0x3E || byte === 0x2F
+}
+
 function findSvgEnd(buffer: Uint8Array): number | null {
-  const text = new TextDecoder().decode(buffer).toLowerCase()
-  const idx = text.lastIndexOf('</svg>')
-  if (idx === -1)
-    return null
-  let end = idx + '</svg>'.length
-  while (end < buffer.length && (buffer[end] === 0x20 || buffer[end] === 0x09 || buffer[end] === 0x0A || buffer[end] === 0x0D))
-    end++
-  return end
+  const len = buffer.length
+  let pos = 0
+  let depth = 0
+  let seenRoot = false
+
+  while (pos < len) {
+    if (buffer[pos] !== 0x3C) { // '<'
+      pos++
+      continue
+    }
+
+    // XML comment <!-- ... -->
+    if (matchAscii(buffer, pos, '<!--')) {
+      pos += 4
+      while (pos + 2 < len && !(buffer[pos] === 0x2D && buffer[pos + 1] === 0x2D && buffer[pos + 2] === 0x3E))
+        pos++
+      if (pos + 2 >= len)
+        return null
+      pos += 3
+      continue
+    }
+
+    // CDATA <![CDATA[ ... ]]>
+    if (matchAscii(buffer, pos, '<![cdata[')) {
+      pos += 9
+      while (pos + 2 < len && !(buffer[pos] === 0x5D && buffer[pos + 1] === 0x5D && buffer[pos + 2] === 0x3E))
+        pos++
+      if (pos + 2 >= len)
+        return null
+      pos += 3
+      continue
+    }
+
+    // Processing instruction <? ... ?>
+    if (pos + 1 < len && buffer[pos + 1] === 0x3F) {
+      pos += 2
+      while (pos + 1 < len && !(buffer[pos] === 0x3F && buffer[pos + 1] === 0x3E))
+        pos++
+      if (pos + 1 >= len)
+        return null
+      pos += 2
+      continue
+    }
+
+    // Closing </svg>
+    if (matchAscii(buffer, pos, '</svg') && pos + 5 < len && isTagNameDelimiter(buffer[pos + 5])) {
+      pos += 5
+      while (pos < len && buffer[pos] !== 0x3E)
+        pos++
+      if (pos >= len)
+        return null
+      pos++ // consume '>'
+      if (depth > 0)
+        depth--
+      if (seenRoot && depth === 0) {
+        let end = pos
+        while (end < len && (buffer[end] === 0x20 || buffer[end] === 0x09 || buffer[end] === 0x0A || buffer[end] === 0x0D))
+          end++
+        return end
+      }
+      continue
+    }
+
+    // Opening <svg ...> (handles self-closing <svg .../>)
+    if (matchAscii(buffer, pos, '<svg') && pos + 4 < len && isTagNameDelimiter(buffer[pos + 4])) {
+      pos += 4
+      let quote = 0
+      let selfClosing = false
+      while (pos < len) {
+        const b = buffer[pos++]
+        if (quote !== 0) {
+          if (b === quote)
+            quote = 0
+        }
+        else if (b === 0x22 || b === 0x27) {
+          quote = b
+        }
+        else if (b === 0x3E) {
+          // Check if immediately preceded by '/'
+          let prev = pos - 2
+          while (prev >= 0 && (buffer[prev] === 0x20 || buffer[prev] === 0x09 || buffer[prev] === 0x0A || buffer[prev] === 0x0D))
+            prev--
+          selfClosing = prev >= 0 && buffer[prev] === 0x2F
+          break
+        }
+      }
+      if (!seenRoot) {
+        seenRoot = true
+        if (selfClosing) {
+          let end = pos
+          while (end < len && (buffer[end] === 0x20 || buffer[end] === 0x09 || buffer[end] === 0x0A || buffer[end] === 0x0D))
+            end++
+          return end
+        }
+        depth = 1
+      }
+      else if (!selfClosing) {
+        depth++
+      }
+      continue
+    }
+
+    pos++
+  }
+
+  return null
 }
 
 /** Find the logical end of a JPEG stream (offset immediately after top-level EOI `FF D9`). */

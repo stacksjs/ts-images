@@ -35,6 +35,8 @@ export interface EncodeOptions {
   [key: string]: any
 }
 
+export const DEFAULT_MAX_PIXELS = 33_177_600
+
 export interface DecodeOptions {
   colorTransform?: boolean
   formatAsRGBA?: boolean
@@ -59,6 +61,11 @@ export interface DecodeOptions {
   width?: number
   /** Target rasterization height in pixels for vector inputs (SVG). */
   height?: number
+  /**
+   * Maximum allowed pixel count (width * height) before decoding allocates
+   * an RGBA buffer. Defaults to 33,177,600 (8K UHD). Pass `Infinity` to opt out.
+   */
+  maxPixels?: number
 }
 
 export interface ImageMetadata {
@@ -263,24 +270,46 @@ export async function decode(
     )
   }
 
+  const maxPixels = options.maxPixels ?? DEFAULT_MAX_PIXELS
+  if (Number.isFinite(maxPixels)) {
+    if (maxPixels <= 0)
+      throw new RangeError('ts-images: maxPixels must be a positive number')
+    if (format !== 'svg') {
+      const dims = readDimensions(buffer)
+      if (dims && dims.width > 0 && dims.height > 0 && dims.width * dims.height > maxPixels) {
+        throw new Error(`ts-images: image pixel count (${dims.width}x${dims.height}) exceeds safety limit (${maxPixels})`)
+      }
+    }
+  }
+
+  let decoded: ImageData
   switch (format) {
     case 'jpeg': {
       const image = await decodeJpeg(buffer, options)
-      if (options.applyOrientation === false)
-        return image
-      // Cameras store sensor-native pixels + an orientation tag; without
-      // this, portrait shots decode sideways.
-      return applyExifOrientation(image, jpegExifOrientation(buffer))
+      if (options.applyOrientation === false) {
+        decoded = image
+      }
+      else {
+        // Cameras store sensor-native pixels + an orientation tag; without
+        // this, portrait shots decode sideways.
+        decoded = applyExifOrientation(image, jpegExifOrientation(buffer))
+      }
+      break
     }
-    case 'png': return decodePng(buffer, options)
-    case 'gif': return decodeGif(buffer, options)
-    case 'bmp': return decodeBmp(buffer, options)
-    case 'webp': return decodeWebp(buffer, options)
-    case 'avif': return decodeAvif(buffer, options)
-    case 'heif': return decodeHeif(buffer, options)
-    case 'svg': return decodeSvg(buffer, options)
+    case 'png': decoded = await decodePng(buffer, options); break
+    case 'gif': decoded = await decodeGif(buffer, options); break
+    case 'bmp': decoded = await decodeBmp(buffer, options); break
+    case 'webp': decoded = await decodeWebp(buffer, options); break
+    case 'avif': decoded = await decodeAvif(buffer, options); break
+    case 'heif': decoded = await decodeHeif(buffer, options); break
+    case 'svg': decoded = await decodeSvg(buffer, options); break
     default: throw new Error(`ts-images: unsupported format "${format}"`)
   }
+
+  if (Number.isFinite(maxPixels) && decoded.width * decoded.height > maxPixels) {
+    throw new Error(`ts-images: image pixel count (${decoded.width}x${decoded.height}) exceeds safety limit (${maxPixels})`)
+  }
+  return decoded
 }
 
 /**
@@ -557,6 +586,11 @@ async function decodeSvg(buffer: Uint8Array, options: DecodeOptions): Promise<Im
   else if (width <= 0 && height <= 0) {
     width = intrinsicWidth > 0 ? Math.round(intrinsicWidth) : 512
     height = intrinsicHeight > 0 ? Math.round(intrinsicHeight) : 512
+  }
+
+  const maxPixels = options.maxPixels ?? DEFAULT_MAX_PIXELS
+  if (Number.isFinite(maxPixels) && width * height > maxPixels) {
+    throw new Error(`ts-images: image pixel count (${width}x${height}) exceeds safety limit (${maxPixels})`)
   }
 
   const rasterized = svg.rasterize(root, { width, height })
